@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Materi Informatika: Integrasi KA dan LLM</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons for aesthetic logos -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom font and basic styling */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            min-height: 100vh;
+        }
+        .container-box {
+            background-color: white;
+            padding: 1.5rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .main-card {
+            min-height: 80vh;
+        }
+        .menu-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .menu-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 25px -5px rgba(0, 0, 0, 0.15);
+        }
+        /* Style for content lists/bullets */
+        #content-display ul {
+            list-style: disc;
+            margin-left: 1.5rem;
+        }
+        #content-display ol {
+            list-style: decimal;
+            margin-left: 1.5rem;
+        }
+        /* Style for quiz answers */
+        .answer-option {
+            transition: all 0.2s;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        .answer-option:hover {
+            border-color: #AEE2FF;
+            transform: scale(1.02);
+        }
+        .selected-answer {
+            border: 2px solid #5C6BC0 !important;
+            background-color: #E8EAF6;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="app-container" class="max-w-4xl mx-auto main-card flex items-center justify-center">
+        <!-- Content will be rendered here by JavaScript -->
+    </div>
+
+    <!-- Modal for Quiz Feedback -->
+    <div id="modal-feedback" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-11/12 transform transition-all scale-100" id="modal-box">
+            <div class="text-center">
+                <div id="modal-icon" class="mb-4"></div>
+                <h3 id="modal-title" class="text-2xl font-bold mb-2"></h3>
+                <p id="modal-message" class="text-gray-600 mb-4"></p>
+                <button onclick="closeModal()" class="py-2 px-6 rounded-full font-semibold text-white transition-colors" id="modal-button"></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 'splash'; // Current state: 'splash', 'home', 'app_llm_menu', 'lk_page', 'quiz_start', 'quiz_page', 'quiz_results', 'content_cp', 'content_tp', 'content_materi'
+        let quizState = {
+            currentQuestionIndex: 0,
+            userAnswers: {},
+            userName: '',
+            userClass: ''
+        };
+
+        const appContainer = document.getElementById('app-container');
+        const modalFeedback = document.getElementById('modal-feedback');
+        const modalBox = document.getElementById('modal-box');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalButton = document.getElementById('modal-button');
+
+        // --- DATA CONTENT ---
+        const contentData = {
+            cp: `
+                <h3 class="text-2xl font-bold text-gray-800 mb-4">Capaian Pembelajaran (CP)</h3>
+                <p class="text-lg font-semibold text-indigo-600 mb-2">Elemen: Pemanfaatan dan Pengembangan Kecerdasan Artifisial</p>
+                <p class="text-gray-700">Menerapkan <b>prompt engineering</b> pada KA generatif, mengevaluasi konten berbasis KA, dan memahami AI system design melalui proses <b>design thinking</b>.</p>
+            `,
+            tp: `
+                <h3 class="text-2xl font-bold text-gray-800 mb-4">Tujuan Pembelajaran (TP)</h3>
+                <p class="text-gray-700 mb-4">Setelah pembelajaran ini, peserta didik diharapkan mampu:</p>
+                <ol class="list-decimal list-inside space-y-2 text-gray-700">
+                    <li>Menjelaskan pengertian dan arsitektur dasar LLM.</li>
+                    <li>Menjelaskan peran LLM dalam AI Generatif.</li>
+                    <li>Menunjukkan cara kerja integrasi antara KA dan LLM melalui praktik sederhana.</li>
+                    <li>Menyajikan hasil proyek integrasi KA dan LLM dalam bentuk presentasi.</li>
+                </ol>
+            `,
+            materi: `
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">Materi Pembelajaran</h3>
+
+                <!-- Materi 1: Konsep dan Arsitektur LLM -->
+                <div class="mb-8 p-4 bg-purple-50 rounded-lg shadow-md">
+                    <h4 class="text-xl font-bold text-purple-700 mb-3">1. Konsep dan Arsitektur LLM (Large Language Model)</h4>
+                    
+                    <p class="font-semibold text-gray-700 mb-2">🔍 Pengertian:</p>
+                    <p class="text-gray-700 ml-4">LLM (Large Language Model) adalah model komputer pintar yang dilatih untuk memahami dan menghasilkan bahasa manusia. LLM mampu membaca, memahami, dan membuat teks baru berdasarkan pola bahasa dari jutaan data teks seperti buku, artikel, atau percakapan.</p>
+                    
+                    <p class="font-semibold text-gray-700 mt-4 mb-2">💡 Istilah Penting:</p>
+                    <ul class="list-disc list-inside text-gray-700 ml-4">
+                        <li>Model: Sistem atau algoritma yang dilatih untuk melakukan tugas tertentu.</li>
+                        <li>Bahasa alami: Bahasa yang digunakan manusia dalam komunikasi sehari-hari.</li>
+                        <li>Data pelatihan: Kumpulan teks yang digunakan untuk mengajarkan AI agar memahami pola bahasa.</li>
+                    </ul>
+
+                    <p class="font-semibold text-gray-700 mt-4 mb-2">⚙️ Arsitektur Dasar LLM:</p>
+                    <p class="text-gray-700 ml-4">LLM bekerja menggunakan arsitektur <b>Transformer</b>, yang berfungsi seperti otak digital. Transformer memiliki dua bagian utama:</p>
+                    <ul class="list-decimal list-inside text-gray-700 ml-8">
+                        <li>Encoder: Memahami konteks dari kalimat masukan.</li>
+                        <li>Decoder: Menghasilkan teks atau jawaban berdasarkan konteks tersebut.</li>
+                    </ul>
+                    <p class="text-gray-700 mt-2 ml-4">🧠 Alur kerja sederhana: Masukan teks → Dipahami oleh Encoder → Diproses → Decoder menghasilkan jawaban</p>
+                    <p class="text-gray-700 mt-2 ml-4">🔄 Analogi: Bayangkan LLM seperti teman yang membaca ribuan buku. Karena sudah banyak membaca, teman itu bisa menjawab pertanyaan atau membantu menulis cerita dengan gaya bahasa manusia.</p>
+                </div>
+
+                <!-- Materi 2: Peran LLM dalam AI Generatif -->
+                <div class="mb-8 p-4 bg-pink-50 rounded-lg shadow-md">
+                    <h4 class="text-xl font-bold text-pink-700 mb-3">2. Peran LLM dalam AI Generatif</h4>
+                    
+                    <p class="font-semibold text-gray-700 mb-2">🔍 Pengertian:</p>
+                    <p class="text-gray-700 ml-4">AI Generatif (Generative AI) adalah jenis kecerdasan buatan yang mampu menciptakan sesuatu yang baru, seperti teks, gambar, suara, atau video. LLM berperan sebagai otak utama yang membuat teks atau ide-ide baru dalam sistem AI generatif.</p>
+                    
+                    <p class="font-semibold text-gray-700 mt-4 mb-2">⚙️ Fungsi LLM dalam AI Generatif:</p>
+                    <ul class="list-decimal list-inside text-gray-700 ml-4 space-y-1">
+                        <li>Menulis teks otomatis (cerita, artikel, naskah).</li>
+                        <li>Menjawab pertanyaan dengan konteks yang tepat.</li>
+                        <li>Membantu membuat ide kreatif seperti slogan, judul, atau caption.</li>
+                        <li>Menerjemahkan dan merangkum teks panjang menjadi singkat.</li>
+                    </ul>
+
+                    <p class="text-gray-700 mt-4 ml-4">🔄 Analogi: LLM dalam AI generatif seperti komposer musik: AI generatif adalah panggung musiknya, sementara LLM adalah pencipta lagu yang menulis melodi (teks) dari ide yang sudah dipelajari.</p>
+                </div>
+
+                <!-- Materi 3: Integrasi KA dengan LLM -->
+                <div class="p-4 bg-green-50 rounded-lg shadow-md">
+                    <h4 class="text-xl font-bold text-green-700 mb-3">3. Integrasi KA (Kecerdasan Artifisial) dengan LLM</h4>
+                    
+                    <p class="font-semibold text-gray-700 mb-2">🔍 Pengertian:</p>
+                    <p class="text-gray-700 ml-4">Integrasi KA dengan LLM berarti menggabungkan kemampuan berpikir AI (analisis, pengambilan keputusan) dengan kemampuan bahasa (berkomunikasi) dari LLM. Tujuannya agar AI tidak hanya pintar menghitung, tetapi juga mampu menjelaskan hasilnya dengan bahasa manusia.</p>
+                    
+                    <p class="font-semibold text-gray-700 mt-4 mb-2">⚙️ Cara Kerja Integrasi:</p>
+                    <ul class="list-decimal list-inside text-gray-700 ml-4 space-y-1">
+                        <li>AI (KA) mengolah data dan menghasilkan analisis.</li>
+                        <li>LLM menerjemahkan hasil analisis menjadi bahasa yang mudah dipahami.</li>
+                        <li>Kombinasi ini membuat AI terasa seperti “berbicara” dengan manusia.</li>
+                    </ul>
+                    
+                    <p class="text-gray-700 mt-4 ml-4">💬 Contoh: Aplikasi cuaca yang tidak hanya menampilkan angka, tapi juga menjelaskan: "Hari ini berawan, suhu sekitar 30°C. Disarankan membawa payung."</p>
+                    <p class="text-gray-700 mt-2 ml-4">🔄 Analogi: Integrasi KA dan LLM seperti kerja sama antara ilmuwan dan pencerita: Ilmuwan (KA) menganalisis dan menghitung data. Pencerita (LLM) menyampaikan hasilnya dengan cara yang mudah dimengerti semua orang.</p>
+                </div>
+            `,
+            lk: `
+                <h2 class="text-3xl font-extrabold text-indigo-700 mb-6 border-b-2 pb-2">LEMBAR KERJA (LK)</h2>
+                <h3 class="text-xl font-bold text-gray-800 mb-4">Integrasi Kecerdasan Artifisial (KA) dengan LLM (Large Language Model)</h3>
+
+                <div class="bg-indigo-50 p-4 rounded-lg mb-6 text-sm md:text-base">
+                    <p><b>Mata Pelajaran:</b> Informatika</p>
+                    <p><b>Kelas / Fase:</b> X / Fase E</p>
+                    <p><b>Alokasi Waktu:</b> 2 × 45 menit</p>
+                    <p><b>Model Pembelajaran:</b> Project-Based Learning</p>
+                </div>
+
+                <form class="space-y-4 text-gray-700">
+                    <div class="flex flex-col md:flex-row md:space-x-4">
+                        <div class="flex-1">
+                            <label class="block font-semibold">Nama Siswa:</label>
+                            <input type="text" class="w-full border-b border-gray-400 p-1 focus:border-indigo-500 focus:outline-none" />
+                        </div>
+                        <div class="flex-1">
+                            <label class="block font-semibold">Kelas:</label>
+                            <input type="text" class="w-full border-b border-gray-400 p-1 focus:border-indigo-500 focus:outline-none" />
+                        </div>
+                        <div class="flex-1">
+                            <label class="block font-semibold">Tanggal:</label>
+                            <input type="text" class="w-full border-b border-gray-400 p-1 focus:border-indigo-500 focus:outline-none" />
+                        </div>
+                    </div>
+                </form>
+
+                <h4 class="text-lg font-bold text-indigo-600 mt-6 mb-3">Tujuan Pembelajaran</h4>
+                <ul class="list-disc list-inside text-gray-700 ml-4 space-y-1">
+                    <li>Memahami pengertian dan fungsi LLM (Large Language Model).</li>
+                    <li>Menjelaskan peran LLM dalam AI Generatif.</li>
+                    <li>Menerapkan integrasi KA dengan LLM melalui proyek chatbot sederhana.</li>
+                    <li>Menunjukkan hasil kerja dan refleksi tentang manfaat integrasi AI.</li>
+                </ul>
+
+                <h4 class="text-lg font-bold text-indigo-600 mt-6 mb-3">A. Pengenalan dan Pemahaman Dasar</h4>
+
+                <div class="space-y-4">
+                    <p class="font-semibold">1. Apa itu LLM? Tuliskan pemahamanmu tentang LLM dengan kata-katamu sendiri.</p>
+                    <textarea rows="3" class="w-full border p-2 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+
+                    <p class="font-semibold">2. Apa hubungan antara LLM dan AI Generatif? Tuliskan contoh penggunaan AI Generatif yang pernah kamu lihat atau gunakan.</p>
+                    <textarea rows="3" class="w-full border p-2 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+
+                    <p class="font-semibold">3. Menurutmu, bagaimana Kecerdasan Artifisial (KA) bisa bekerja sama dengan LLM agar lebih cerdas?</p>
+                    <textarea rows="4" class="w-full border p-2 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                </div>
+
+                <h4 class="text-lg font-bold text-indigo-600 mt-6 mb-3">B. Aktivitas Proyek: “Chatbot Sekolah Pintar”</h4>
+                <p class="text-sm font-semibold mb-2">Alat dan Bahan: Laptop/komputer, koneksi internet, Akun Google (Google Colab), Template kode Python sederhana.</p>
+                
+                <h5 class="font-bold text-gray-800 mt-4">Langkah 1: Menyusun Ide</h5>
+                <form class="space-y-3 mt-2">
+                    <p><b>Nama Chatbot:</b> <input type="text" class="w-full border-b border-gray-400 p-1" /></p>
+                    <p><b>Tujuan Chatbot:</b> <input type="text" class="w-full border-b border-gray-400 p-1" /></p>
+                    <p><b>Masalah yang ingin diselesaikan:</b> <input type="text" class="w-full border-b border-gray-400 p-1" /></p>
+                </form>
+
+                <h5 class="font-bold text-gray-800 mt-6">Langkah 2: Mendesain Alur Percakapan</h5>
+                <p class="text-sm italic mb-2">Tuliskan minimal 3 pertanyaan dan jawaban yang bisa digunakan chatbot kamu.</p>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 border">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Pertanyaan dari Pengguna</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Jawaban dari Chatbot</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${Array(3).fill().map((_, i) => `
+                                <tr>
+                                    <td class="px-3 py-2 whitespace-nowrap text-sm text-center">${i + 1}</td>
+                                    <td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td>
+                                    <td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+
+                <h5 class="font-bold text-gray-800 mt-6">Langkah 3: Membangun Chatbot</h5>
+                <p class="text-sm mb-2">10. Masuk ke Google Colab (<a href="https://colab.research.google.com" target="_blank" class="text-blue-500 hover:underline">colab.research.google.com</a>). 11. Buat notebook baru dan beri nama: Chatbot Sekolah Pintar.</p>
+                <p class="text-sm font-semibold mb-2">12. Ketik atau salin kode berikut di dalam sel pertama untuk membuat chatbot sederhana:</p>
+                <pre class="bg-gray-800 text-green-300 p-4 rounded-lg overflow-x-auto text-sm"><code># Chatbot Sekolah Pintar
+print("Halo! Saya Chatbot Sekolah Pintar. Apa yang ingin kamu tanyakan?")
+while True:
+    pertanyaan = input("Kamu: ")
+    if "jadwal" in pertanyaan.lower():
+        print("Chatbot: Jadwal pelajaran hari ini adalah Matematika dan Informatika.")
+    elif "belajar" in pertanyaan.lower():
+        print("Chatbot: Cobalah belajar 25 menit, lalu istirahat 5 menit. Itu disebut teknik Pomodoro!")
+    elif "siapa kamu" in pertanyaan.lower():
+        print("Chatbot: Saya chatbot yang dibuat oleh siswa SMA untuk proyek integrasi KA dan LLM.")
+    elif "bye" in pertanyaan.lower():
+        print("Chatbot: Sampai jumpa! Semangat belajar, ya!")
+        break
+    else:
+        print("Chatbot: Hmm, pertanyaan ini bisa kamu tanyakan ke ChatGPT untuk penjelasan lebih lengkap!")
+</code></pre>
+
+                <p class="font-semibold mt-4">Tugas: Jalankan program, uji coba chatbot, dan catat hasil percakapannya.</p>
+
+                <h6 class="font-bold text-gray-800 mt-4">Hasil Percobaan Chatbot</h6>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 border">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Pertanyaan yang Diberikan</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Jawaban dari Chatbot</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${Array(5).fill().map((_, i) => `
+                                <tr>
+                                    <td class="px-3 py-2 whitespace-nowrap text-sm text-center">${i + 1}</td>
+                                    <td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td>
+                                    <td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <h5 class="font-bold text-gray-800 mt-6">Langkah 4: Integrasi dengan LLM</h5>
+                <p class="text-sm italic mb-2">Coba tanyakan pertanyaan yang tidak dijawab chatbot ke ChatGPT, lalu catat jawaban dari LLM tersebut.</p>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 border">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Pertanyaan yang Tidak Dikenal Chatbot</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Jawaban dari LLM (ChatGPT)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${Array(2).fill().map((_, i) => `
+                                <tr>
+                                    <td class="px-3 py-2 whitespace-nowrap text-sm text-center">${i + 1}</td>
+                                    <td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td>
+                                    <td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="font-semibold mt-4">Analisis: Bagaimana LLM melengkapi kemampuan chatbot buatanmu?</p>
+                <textarea rows="3" class="w-full border p-2 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+
+                <h4 class="text-lg font-bold text-indigo-600 mt-6 mb-3">C. Diskusi dan Analogi</h4>
+                <div class="space-y-4">
+                    <p class="font-semibold">1. Buat analogi sederhana: LLM dan KA bekerja sama seperti ...</p>
+                    <textarea rows="2" class="w-full border p-2 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                    
+                    <p class="font-semibold">2. Menurutmu, di masa depan integrasi seperti ini bisa digunakan untuk apa?</p>
+                    <textarea rows="3" class="w-full border p-2 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                </div>
+
+                <h4 class="text-lg font-bold text-indigo-600 mt-6 mb-3">D. Refleksi Diri</h4>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 border">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Pertanyaan Refleksi</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider w-2/3">Jawaban Singkat</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            <tr><td class="px-3 py-2 text-sm">1. Apa hal baru yang kamu pelajari dari proyek ini?</td><td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td></tr>
+                            <tr><td class="px-3 py-2 text-sm">2. Apa bagian tersulit yang kamu temui?</td><td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td></tr>
+                            <tr><td class="px-3 py-2 text-sm">3. Bagaimana cara kamu mengatasinya?</td><td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td></tr>
+                            <tr><td class="px-3 py-2 text-sm">4. Menurutmu, apakah integrasi KA dan LLM bermanfaat di kehidupan nyata?</td><td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td></tr>
+                            <tr><td class="px-3 py-2 text-sm">5. Nilai apa yang kamu dapat dari kerja proyek ini?</td><td class="px-3 py-2"><input type="text" class="w-full border-b text-sm focus:outline-none" /></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h4 class="text-lg font-bold text-indigo-600 mt-6 mb-3">E. Rubrik Penilaian Proyek</h4>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 border">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Aspek</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Indikator</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Skor 1</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Skor 2</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Skor 3</th>
+                                <th class="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Skor 4</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200 text-sm">
+                            <tr><td class="px-3 py-2">Pemahaman Konsep</td><td class="px-3 py-2">Menjelaskan konsep KA dan LLM</td><td class="px-3 py-2">Kurang</td><td class="px-3 py-2">Cukup</td><td class="px-3 py-2">Baik</td><td class="px-3 py-2 font-semibold text-green-600">Sangat Baik</td></tr>
+                            <tr><td class="px-3 py-2">Logika Program</td><td class="px-3 py-2">Menggunakan struktur logika dengan benar</td><td class="px-3 py-2">Kurang tepat</td><td class="px-3 py-2">Cukup</td><td class="px-3 py-2">Baik</td><td class="px-3 py-2 font-semibold text-green-600">Sangat kreatif</td></tr>
+                            <tr><td class="px-3 py-2">Integrasi LLM</td><td class="px-3 py-2">Mengaitkan chatbot dengan hasil dari LLM</td><td class="px-3 py-2">Tidak ada</td><td class="px-3 py-2">Terbatas</td><td class="px-3 py-2">Baik</td><td class="px-3 py-2 font-semibold text-green-600">Lengkap</td></tr>
+                            <tr><td class="px-3 py-2">Kreativitas & Relevansi Ide</td><td class="px-3 py-2">Ide chatbot bermanfaat dan menarik</td><td class="px-3 py-2">Kurang relevan</td><td class="px-3 py-2">Cukup</td><td class="px-3 py-2">Baik</td><td class="px-3 py-2 font-semibold text-green-600">Sangat baik</td></tr>
+                            <tr><td class="px-3 py-2">Refleksi Diri</td><td class="px-3 py-2">Menunjukkan pemahaman dan perbaikan diri</td><td class="px-3 py-2">Tidak ada</td><td class="px-3 py-2">Terbatas</td><td class="px-3 py-2">Baik</td><td class="px-3 py-2 font-semibold text-green-600">Sangat mendalam</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h4 class="text-lg font-bold text-indigo-600 mt-6 mb-3">F. Kesimpulan Akhir</h4>
+                <p class="font-semibold">Tuliskan satu paragraf tentang pemahamanmu mengenai integrasi KA dan LLM setelah menyelesaikan kegiatan ini.</p>
+                <textarea rows="4" class="w-full border p-2 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+
+                <div class="mt-8 text-center">
+                    <button onclick="setPage('home')" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-xl transition duration-200">
+                        Kembali ke Menu Utama
+                    </button>
+                </div>
+            `
+        };
+
+        const quizQuestions = [
+            {
+                q: "Tujuan utama dari integrasi antara pemrograman KA dan LLM adalah….",
+                options: [
+                    "Mengganti seluruh proses analisis data numerik dengan teks",
+                    "Membuat sistem yang hanya bisa menjawab pertanyaan umum",
+                    "Menggabungkan kemampuan analisis data dengan pemrosesan bahasa alami",
+                    "Menghapus peran manusia dalam pengambilan keputusan",
+                    "Mengurangi penggunaan data dalam pembelajaran mesin"
+                ],
+                answer: 2, // Index 2 is 'C'
+                explanation: "Integrasi KA dan LLM bertujuan agar sistem dapat menganalisis data sekaligus berinteraksi menggunakan bahasa manusia."
+            },
+            {
+                q: "Komponen yang berfungsi sebagai jembatan komunikasi antara model KA dan LLM disebut….",
+                options: [
+                    "Dataset", "Framework", "API atau Interface", "Neural Network", "DataFrame"
+                ],
+                answer: 2,
+                explanation: "API (Application Programming Interface) menghubungkan model dan memungkinkan pertukaran data antar sistem."
+            },
+            {
+                q: "Large Language Model (LLM) dapat menghasilkan teks dengan konteks yang sesuai karena menggunakan arsitektur….",
+                options: [
+                    "Convolutional Neural Network", "Recurrent Neural Network", "Transformer dengan mekanisme Self-Attention", "Decision Tree", "K-Nearest Neighbors"
+                ],
+                answer: 2,
+                explanation: "LLM bekerja dengan arsitektur Transformer yang memiliki mekanisme self-attention untuk memahami konteks antar kata."
+            },
+            {
+                q: "Manakah berikut ini bukan contoh penerapan integrasi KA dan LLM?",
+                options: [
+                    "Chatbot edukatif yang menjawab pertanyaan siswa",
+                    "Sistem klasifikasi gambar yang menjelaskan hasilnya dalam bentuk teks",
+                    "Model prediksi cuaca yang menghasilkan laporan otomatis",
+                    "Aplikasi pemutar musik offline tanpa fungsi bahasa",
+                    "Asisten virtual yang mengenali emosi pengguna"
+                ],
+                answer: 3,
+                explanation: "Pemutar musik offline tidak menggunakan pemrosesan bahasa alami atau integrasi AI-LLM."
+            },
+            {
+                q: "Dalam proyek integrasi, hasil dari model klasifikasi (KA) biasanya….",
+                options: [
+                    "Dihapus sebelum dikirim ke LLM",
+                    "Dikirim sebagai konteks tambahan untuk menghasilkan respon bahasa alami",
+                    "Dihitung ulang menggunakan algoritma regresi",
+                    "Diganti dengan data acak",
+                    "Tidak digunakan sama sekali"
+                ],
+                answer: 1,
+                explanation: "Output dari KA digunakan sebagai input kontekstual bagi LLM agar menghasilkan respon yang relevan."
+            },
+            {
+                q: "Peran Python library seperti Hugging Face Transformers dalam integrasi KA dan LLM adalah….",
+                options: [
+                    "Menyediakan model LLM siap pakai",
+                    "Menghapus data duplikat dalam dataset",
+                    "Mengatur tampilan visualisasi data",
+                    "Menentukan topik dalam clustering",
+                    "Mengubah data numerik menjadi biner"
+                ],
+                answer: 0,
+                explanation: "Library Hugging Face Transformers mempermudah pemanggilan model LLM seperti GPT atau BERT dalam Python."
+            },
+            {
+                q: "Pada proyek Pirate Chatbot, perintah pipeline(\"text-generation\", model=\"gpt2\") berfungsi untuk….",
+                options: [
+                    "Membuat model klasifikasi teks",
+                    "Melatih model baru dari awal",
+                    "Menggunakan model GPT-2 untuk menghasilkan teks",
+                    "Menyimpan dataset pengguna",
+                    "Menghapus duplikasi data"
+                ],
+                answer: 2,
+                explanation: "Perintah pipeline(\"text-generation\", model=\"gpt2\") digunakan untuk memanggil model GPT-2 agar dapat menghasilkan teks otomatis."
+            },
+            {
+                q: "Etika utama yang harus diperhatikan dalam penggunaan LLM adalah….",
+                options: [
+                    "Mengunggah data pengguna tanpa izin",
+                    "Menyimpan semua percakapan ke database publik",
+                    "Menjaga privasi dan menggunakan model secara bertanggung jawab",
+                    "Menggunakan LLM untuk menggantikan pengajar",
+                    "Membatasi akses hanya pada data numerik"
+                ],
+                answer: 2,
+                explanation: "Prinsip utama etika AI adalah human-centered, menjaga privasi, dan tanggung jawab dalam penggunaan model."
+            },
+            {
+                q: "Kelebihan utama integrasi LLM dalam sistem KA adalah….",
+                options: [
+                    "Menghilangkan kebutuhan data latih",
+                    "Mengubah model menjadi lebih lambat",
+                    "Menjadikan hasil analisis lebih mudah dipahami manusia",
+                    "Membuat model tidak perlu evaluasi",
+                    "Menghapus seluruh proses pembelajaran mesin"
+                ],
+                answer: 2,
+                explanation: "LLM membuat hasil analisis AI dapat dikomunikasikan secara alami dan kontekstual melalui bahasa manusia."
+            },
+            {
+                q: "Langkah terakhir dalam alur kerja integrasi KA dan LLM adalah….",
+                options: [
+                    "Pemrosesan data mentah",
+                    "Tokenisasi input",
+                    "Analisis output KA",
+                    "Penyajian output sebagai teks interaktif untuk pengguna",
+                    "Pengumpulan dataset baru"
+                ],
+                answer: 3,
+                explanation: "Setelah analisis oleh KA dan generasi teks oleh LLM, hasil akhir disajikan ke pengguna dalam bentuk teks atau percakapan."
+            }
+        ];
+
+        // --- UTILITY FUNCTIONS ---
+
+        function getIcon(name, size = 24, className = "") {
+            // Helper to render Lucide icons
+            const iconHtml = `<i data-lucide="${name}" width="${size}" height="${size}" class="${className}"></i>`;
+            // Temporary container to parse and return HTML element
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = iconHtml;
+            lucide.createIcons(); // Re-render Lucide icons
+            return tempDiv.innerHTML;
+        }
+
+        function setPage(page, data = null) {
+            currentPage = page;
+            renderPage(data);
+        }
+
+        // --- MODAL/FEEDBACK LOGIC ---
+
+        function showModal(isCorrect, message, explanation) {
+            if (isCorrect) {
+                modalIcon.innerHTML = getIcon('sparkles', 50, 'text-green-500 mx-auto');
+                modalTitle.textContent = 'Jawaban Benar! 🎉';
+                modalMessage.innerHTML = `<p class="mb-2">${message}</p><p class="italic text-sm">${explanation}</p>`;
+                modalButton.textContent = 'Soal Berikutnya';
+                modalButton.className = 'py-2 px-6 rounded-full font-semibold text-white transition-colors bg-green-500 hover:bg-green-600';
+            } else {
+                modalIcon.innerHTML = getIcon('x-circle', 50, 'text-red-500 mx-auto');
+                modalTitle.textContent = 'Jawaban Salah! 😕';
+                modalMessage.innerHTML = `<p class="mb-2">${message}</p><p class="italic text-sm">${explanation}</p>`;
+                modalButton.textContent = 'Lanjutkan';
+                modalButton.className = 'py-2 px-6 rounded-full font-semibold text-white transition-colors bg-red-500 hover:bg-red-600';
+            }
+            modalFeedback.classList.remove('hidden');
+            modalFeedback.classList.add('flex');
+        }
+
+        function closeModal() {
+            modalFeedback.classList.add('hidden');
+            modalFeedback.classList.remove('flex');
+            goToNextQuestion();
+        }
+
+        // --- QUIZ LOGIC ---
+
+        function startQuiz() {
+            const nameInput = document.getElementById('quiz-name').value.trim();
+            const classInput = document.getElementById('quiz-class').value.trim();
+
+            if (!nameInput || !classInput) {
+                alert("Harap lengkapi Nama Kelompok dan Kelas sebelum memulai kuis.");
+                return;
+            }
+
+            quizState.userName = nameInput;
+            quizState.userClass = classInput;
+            quizState.currentQuestionIndex = 0;
+            quizState.userAnswers = {};
+            setPage('quiz_page');
+        }
+
+        function handleAnswer(qIndex, aIndex) {
+            const question = quizQuestions[qIndex];
+            const isCorrect = question.answer === aIndex;
+
+            // Store user's selected answer temporarily
+            quizState.userAnswers[qIndex] = aIndex;
+
+            const explanation = `Penjelasan: ${question.explanation}`;
+
+            if (isCorrect) {
+                showModal(true, 'Kerja bagus!', explanation);
+            } else {
+                const correctOption = String.fromCharCode(65 + question.answer);
+                showModal(false, `Jawaban yang benar adalah Opsi ${correctOption}.`, explanation);
+            }
+            
+            // Re-render to update selected style
+            renderQuizPage();
+        }
+
+        function goToNextQuestion() {
+            if (quizState.currentQuestionIndex < quizQuestions.length - 1) {
+                quizState.currentQuestionIndex++;
+                setPage('quiz_page');
+            } else {
+                // End of quiz
+                setPage('quiz_results');
+            }
+        }
+
+        function goToPrevQuestion() {
+            if (quizState.currentQuestionIndex > 0) {
+                quizState.currentQuestionIndex--;
+                setPage('quiz_page');
+            }
+        }
+
+        // --- PAGE RENDERING ---
+
+        function renderPage() {
+            let html = '';
+            appContainer.className = 'max-w-4xl mx-auto main-card flex flex-col p-4 md:p-8 ' + (currentPage === 'splash' || currentPage === 'home' ? 'items-center justify-center' : '');
+
+            // --- SPLASH PAGE ---
+            if (currentPage === 'splash') {
+                html = `
+                    <div class="text-center p-8 container-box bg-white">
+                        <div class="mb-8">
+                            <!-- Attractive 3D Logo concept: Integration/AI -->
+                            <div class="mx-auto text-indigo-600 mb-6 w-32 h-32 flex items-center justify-center bg-gray-100 rounded-full shadow-lg border-4 border-indigo-200">
+                                ${getIcon('cpu', 80, 'text-indigo-600')}
+                            </div>
+                            <h1 class="text-3xl md:text-5xl font-extrabold text-gray-800 mb-3 leading-tight">
+                                MENGITEGRASIKAN APLIKASI KA DENGAN LLM
+                            </h1>
+                            <p class="text-lg md:text-xl text-gray-600 font-medium">
+                                Desain by DESSY INDRANITA
+                            </p>
+                        </div>
+                        <button onclick="setPage('home')" class="bg-[#A6FF96] hover:bg-green-400 text-gray-800 font-extrabold py-3 px-10 rounded-xl transition duration-300 shadow-lg transform hover:scale-105">
+                            MASUK KE MENU HOME
+                        </button>
+                    </div>
+                `;
+            }
+
+            // --- HOME MENU PAGE ---
+            else if (currentPage === 'home') {
+                html = `
+                    <div class="w-full text-center">
+                        <h2 class="text-3xl md:text-4xl font-extrabold text-gray-800 mb-10">Menu Utama Pembelajaran</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
+                            <!-- Menu A: APLIKASI KA DAN LLM -->
+                            <div onclick="setPage('app_llm_menu')" class="menu-card p-6 rounded-3xl text-white shadow-xl flex flex-col items-center justify-center bg-[#FFA1F5]">
+                                ${getIcon('robot', 40, 'mb-3')}
+                                <p class="text-xl font-bold">APLIKASI KA DAN LLM</p>
+                            </div>
+                            <!-- Menu B: LEMBAR KERJA (LK) -->
+                            <div onclick="setPage('lk_page')" class="menu-card p-6 rounded-3xl text-white shadow-xl flex flex-col items-center justify-center bg-[#BC7AF9]">
+                                ${getIcon('clipboard-check', 40, 'mb-3')}
+                                <p class="text-xl font-bold">LEMBAR KERJA (LK)</p>
+                            </div>
+                            <!-- Menu C: Latihan Soal -->
+                            <div onclick="setPage('quiz_start')" class="menu-card p-6 rounded-3xl text-white shadow-xl flex flex-col items-center justify-center bg-[#AEE2FF] text-gray-800">
+                                ${getIcon('check-circle', 40, 'mb-3')}
+                                <p class="text-xl font-bold">LATIHAN SOAL</p>
+                            </div>
+                        </div>
+
+                        <button onclick="setPage('splash')" class="mt-12 flex items-center mx-auto text-gray-600 hover:text-indigo-600 transition duration-200">
+                            ${getIcon('undo-2', 20, 'mr-2')}
+                            Kembali ke Halaman Utama
+                        </button>
+                    </div>
+                `;
+            }
+
+            // --- APLIKASI KA DAN LLM MENU ---
+            else if (currentPage === 'app_llm_menu') {
+                html = `
+                    <div class="w-full">
+                        <button onclick="setPage('home')" class="mb-6 flex items-center text-indigo-600 hover:text-indigo-700 transition duration-200">
+                            ${getIcon('arrow-left', 20, 'mr-2')}
+                            Kembali ke Menu Utama
+                        </button>
+                        <h2 class="text-3xl font-extrabold text-gray-800 mb-8 border-b pb-4">Menu APLIKASI KA DAN LLM</h2>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            <div onclick="setPage('content_cp')" class="menu-card p-4 rounded-xl shadow-md bg-pink-100 border-l-4 border-pink-500 hover:bg-pink-200">
+                                <p class="font-bold text-pink-700 flex items-center">${getIcon('award', 20, 'mr-2')} Capaian Pembelajaran (CP)</p>
+                            </div>
+                            <div onclick="setPage('content_tp')" class="menu-card p-4 rounded-xl shadow-md bg-purple-100 border-l-4 border-purple-500 hover:bg-purple-200">
+                                <p class="font-bold text-purple-700 flex items-center">${getIcon('target', 20, 'mr-2')} Tujuan Pembelajaran</p>
+                            </div>
+                            <div onclick="setPage('content_materi')" class="menu-card p-4 rounded-xl shadow-md bg-green-100 border-l-4 border-green-500 hover:bg-green-200">
+                                <p class="font-bold text-green-700 flex items-center">${getIcon('book-open', 20, 'mr-2')} Materi Pembelajaran</p>
+                            </div>
+                        </div>
+
+                        <div id="content-display" class="container-box mt-6 bg-white overflow-y-auto max-h-[60vh]">
+                            <p class="text-gray-500 italic text-center py-10">Pilih salah satu menu di atas untuk menampilkan konten.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // --- CONTENT PAGES (CP, TP, MATERI) ---
+            else if (['content_cp', 'content_tp', 'content_materi'].includes(currentPage)) {
+                const contentKey = currentPage.replace('content_', '');
+                html = `
+                    <div class="w-full">
+                        <button onclick="setPage('app_llm_menu')" class="mb-6 flex items-center text-indigo-600 hover:text-indigo-700 transition duration-200">
+                            ${getIcon('arrow-left', 20, 'mr-2')}
+                            Kembali ke Menu Materi
+                        </button>
+                        <div class="container-box bg-white overflow-y-auto max-h-[80vh]">
+                            ${contentData[contentKey]}
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // --- LEMBAR KERJA (LK) PAGE ---
+            else if (currentPage === 'lk_page') {
+                html = `
+                    <div class="w-full">
+                        <button onclick="setPage('home')" class="mb-6 flex items-center text-indigo-600 hover:text-indigo-700 transition duration-200">
+                            ${getIcon('arrow-left', 20, 'mr-2')}
+                            Kembali ke Menu Utama
+                        </button>
+                        <div class="container-box bg-white overflow-y-auto max-h-[80vh]">
+                            ${contentData.lk}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // --- QUIZ START PAGE ---
+            else if (currentPage === 'quiz_start') {
+                html = `
+                    <div class="text-center p-8 container-box bg-white w-full max-w-lg">
+                        <button onclick="setPage('home')" class="absolute top-4 left-4 flex items-center text-gray-500 hover:text-indigo-600 transition duration-200">
+                            ${getIcon('arrow-left', 20, 'mr-2')}
+                            Kembali
+                        </button>
+                        <h2 class="text-3xl font-extrabold text-gray-800 mb-6">${getIcon('file-question', 30, 'inline-block mr-2')} Latihan Soal</h2>
+                        <p class="text-gray-600 mb-8">Jawab 10 soal pilihan ganda tentang Integrasi KA dan LLM. Setiap soal bernilai 10 poin.</p>
+                        
+                        <div class="space-y-4 text-left mb-8">
+                            <div>
+                                <label for="quiz-name" class="block font-semibold text-gray-700 mb-1">Nama Kelompok / Siswa:</label>
+                                <input type="text" id="quiz-name" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" placeholder="Masukkan nama kelompok atau nama Anda">
+                            </div>
+                            <div>
+                                <label for="quiz-class" class="block font-semibold text-gray-700 mb-1">Kelas:</label>
+                                <input type="text" id="quiz-class" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" placeholder="Masukkan kelas Anda">
+                            </div>
+                        </div>
+
+                        <button onclick="startQuiz()" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-extrabold py-3 px-10 rounded-xl transition duration-300 shadow-lg transform hover:scale-[1.02]">
+                            ${getIcon('play', 20, 'inline-block mr-2')} MULAI KUIS
+                        </button>
+                    </div>
+                `;
+            }
+
+            // --- QUIZ ACTIVE PAGE ---
+            else if (currentPage === 'quiz_page') {
+                renderQuizPage();
+                return; // Exit here as renderQuizPage handles the container update
+            }
+
+            // --- QUIZ RESULTS PAGE ---
+            else if (currentPage === 'quiz_results') {
+                const correctCount = quizQuestions.filter((q, i) => quizState.userAnswers[i] === q.answer).length;
+                const incorrectCount = quizQuestions.length - correctCount;
+                const totalScore = correctCount * 10;
+                
+                html = `
+                    <div class="text-center p-8 container-box bg-white w-full max-w-lg">
+                        <h2 class="text-3xl font-extrabold text-indigo-700 mb-4">${getIcon('trophy', 40, 'inline-block text-yellow-500 mr-2')} Hasil Kuis!</h2>
+                        <p class="text-lg text-gray-700 mb-8">Selamat, ${quizState.userName} dari Kelas ${quizState.userClass}!</p>
+                        
+                        <div class="grid grid-cols-3 gap-4 mb-8">
+                            <div class="p-4 rounded-xl bg-green-100 shadow-md">
+                                <p class="text-xs font-bold text-green-600">Jawaban Benar</p>
+                                <p class="text-3xl font-extrabold text-green-700">${correctCount}</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-red-100 shadow-md">
+                                <p class="text-xs font-bold text-red-600">Jawaban Salah</p>
+                                <p class="text-3xl font-extrabold text-red-700">${incorrectCount}</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-blue-100 shadow-md">
+                                <p class="text-xs font-bold text-blue-600">Total Nilai</p>
+                                <p class="text-3xl font-extrabold text-blue-700">${totalScore}</p>
+                            </div>
+                        </div>
+
+                        <p class="text-gray-600 italic mb-6">Silakan lakukan screenshot hasil ini sebagai bukti penyelesaian.</p>
+                        
+                        <button onclick="setPage('home')" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-extrabold py-3 px-10 rounded-xl transition duration-300 shadow-lg transform hover:scale-[1.02]">
+                            ${getIcon('home', 20, 'inline-block mr-2')} Kembali ke Menu Utama
+                        </button>
+                    </div>
+                `;
+            }
+
+
+            appContainer.innerHTML = html;
+
+            // Re-render Lucide icons if not handled by getIcon helper
+            if (currentPage !== 'splash') {
+                lucide.createIcons();
+            }
+
+            // Specific content rendering for app_llm_menu
+            if (currentPage === 'app_llm_menu' && data) {
+                const contentDisplay = document.getElementById('content-display');
+                if (contentDisplay) {
+                    contentDisplay.innerHTML = contentData[data];
+                    lucide.createIcons(); // Re-render icons inside content
+                }
+            }
+        }
+
+        function renderQuizPage() {
+            const index = quizState.currentQuestionIndex;
+            const q = quizQuestions[index];
+            const total = quizQuestions.length;
+            const currentAnswer = quizState.userAnswers[index];
+            
+            const optionsHtml = q.options.map((option, i) => {
+                const isSelected = currentAnswer === i;
+                const optionChar = String.fromCharCode(65 + i);
+                const bgColor = isSelected ? 'bg-indigo-100' : 'bg-gray-50 hover:bg-gray-100';
+                const borderColor = isSelected ? 'border-indigo-400' : 'border-gray-200';
+                
+                return `
+                    <div onclick="handleAnswer(${index}, ${i})" class="answer-option ${bgColor} p-4 rounded-lg shadow-sm mb-3 flex items-start border-2 ${borderColor}">
+                        <span class="font-bold mr-3 text-indigo-600">${optionChar}.</span>
+                        <p class="text-gray-700 flex-1">${option}</p>
+                    </div>
+                `;
+            }).join('');
+
+            const html = `
+                <div class="w-full">
+                    <div class="flex justify-between items-center mb-6 border-b pb-3">
+                        <p class="text-lg font-semibold text-indigo-700">Soal ${index + 1} dari ${total}</p>
+                        <p class="text-sm text-gray-500">Nilai per Soal: 10 Poin</p>
+                    </div>
+                    
+                    <div class="container-box bg-white mb-6">
+                        <p class="text-xl font-bold text-gray-800 mb-4">${q.q}</p>
+                        <div id="options-container">
+                            ${optionsHtml}
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center">
+                        <button onclick="goToPrevQuestion()" ${index === 0 ? 'disabled' : ''} class="flex items-center text-gray-600 font-semibold py-2 px-4 rounded-xl transition duration-200 ${index === 0 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'}">
+                            ${getIcon('arrow-left', 20, 'mr-2')}
+                            Sebelumnya
+                        </button>
+                        
+                        <button onclick="goToNextQuestion()" ${currentAnswer === undefined && index < total - 1 ? 'disabled' : ''} class="flex items-center bg-indigo-500 text-white font-extrabold py-3 px-6 rounded-xl transition duration-300 shadow-md ${currentAnswer === undefined && index < total - 1 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-600'}">
+                            ${index < total - 1 ? `Soal Berikutnya ${getIcon('arrow-right', 20, 'ml-2')}` : `Selesai Kuis ${getIcon('check', 20, 'ml-2')}`}
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            appContainer.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // Initial render on load
+        window.onload = () => {
+            setPage('splash');
+        };
+    </script>
+</body>
+</html>
